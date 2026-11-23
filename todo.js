@@ -58,10 +58,12 @@
  }
  function chooseDate(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<=nowDay())return;nextDate=d;renderTodo();if(connection?.connected)synchronize(false);}
  async function invoke(action,body){if(!available()){$('accountOpen').click();throw Error('Entre na conta e vincule o histórico para sincronizar a agenda.');}return window.ConstanciaCalendar.invoke(action,body);}
+ // Nenhuma falha silenciosa: ocupado avisa, e uma chamada pendurada (rede de PWA) é interrompida com instrução.
+ const timed=p=>Promise.race([p,new Promise((_,reject)=>setTimeout(()=>reject(Error('A sincronização demorou e foi interrompida. Tente de novo; se persistir, saia e entre na conta em Configurações.')),60000))]);
  async function synchronize(manual=false){
-  if(busy)return;if(!available()){if(manual){$('accountOpen').click();toast('Entre na sua conta e vincule o histórico para sincronizar a agenda.');}return;}if(!navigator.onLine){if(manual)toast('Salvo neste aparelho. A agenda será atualizada quando a conexão voltar.');return;}
+  if(busy){if(manual)toast('Ainda sincronizando… aguarde um instante.');return;}if(!available()){if(manual){$('accountOpen').click();toast('Entre na sua conta e vincule o histórico para sincronizar a agenda.');}return;}if(!navigator.onLine){if(manual)toast('Salvo neste aparelho. A agenda será atualizada quando a conexão voltar.');return;}
   busy=true;error='';renderTodo();
-  try{connection={...connection,...await invoke('status')};if(connection.configured&&connection.connected&&!connection.reconnect){if(!connection.calendars?.length||manual){const catalog=await invoke('calendars');if(catalog.busy){connection.partial=true;return;}connection={...connection,...catalog};renderTodo();}const result=await invoke('sync',{date:currentView==='next'?nextDate:nowDay(),force:manual});connection={...connection,...result};if(result.busy)error='Uma sincronização já está em andamento. Tente novamente em instantes.';}}
+  try{connection={...connection,...await timed(invoke('status'))};if(connection.configured&&connection.connected&&!connection.reconnect){if(!connection.calendars?.length||manual){const catalog=await timed(invoke('calendars'));if(catalog.busy){connection.partial=true;return;}connection={...connection,...catalog};renderTodo();}const result=await timed(invoke('sync',{date:currentView==='next'?nextDate:nowDay(),force:manual}));connection={...connection,...result};if(result.busy)error='Uma sincronização já está em andamento. Tente novamente em instantes.';}}
   catch(e){if(manual||connection?.connected)error=e.message;}
   finally{busy=false;renderTodo();}
  }
