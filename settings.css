@@ -17,6 +17,14 @@ header .brand:hover{background:transparent}.brand-menu{margin-left:12px;font-siz
 .brand-menu{position:relative;display:inline-flex;align-items:center}.update-dot{position:absolute;top:-2px;right:-4px;width:7px;height:7px;border-radius:50%;background:#A54E3D;box-shadow:0 0 0 2px var(--bg)}.update-dot[hidden]{display:none}
 .settings-update{padding:0 0 22px;border-top:0}.settings-update button{width:100%;display:flex;justify-content:space-between;align-items:center;min-height:44px;border-radius:14px;font-size:13px}.settings-update .settings-hint{margin-top:8px}
 
+/* Pendências da agenda: conflitos e falhas com resolução no próprio menu. */
+.todo-issue{padding:12px 0;border-bottom:1px solid var(--line);font-size:12px}
+.todo-issue:last-of-type{border-bottom:0}
+.todo-issue strong{font-size:13px;overflow-wrap:anywhere}
+.todo-issue p{margin:6px 0 10px;color:var(--muted);line-height:1.7}
+.todo-issue .form-actions{justify-content:flex-start;gap:8px;margin-top:0}
+.todo-issue .form-actions button{font-size:12px;min-height:40px}
+
 /* Lembretes: cada aviso numa linha — nome e estado à esquerda, horário e botão à direita. */
 .reminder-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 14px;padding:13px 0;border-bottom:1px solid var(--line)}
 .reminder-row:last-of-type{border-bottom:0}
