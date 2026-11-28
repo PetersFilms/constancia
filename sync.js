@@ -17,7 +17,8 @@
  async function invokeCalendar(action,body={}){
   if(!authReady||session?.expires_at&&session.expires_at*1000<Date.now()+30000)await resumeSession();
   if(!session||!engine.owned(session.user.id)||data.blocked())throw Error('Entre na sua conta e vincule o histórico para conectar a agenda.');
-  const owner=session.user.id,{data:result,error}=await client.functions.invoke('calendar',{body:{action,...body}});
+  // Teto POR CHAMADA: uma etapa pendurada falha com instrução e os cursores retomam dali; o conjunto de etapas pode levar minutos.
+  const owner=session.user.id,{data:result,error}=await Promise.race([client.functions.invoke('calendar',{body:{action,...body}}),new Promise((_,reject)=>setTimeout(()=>reject(Error('A agenda demorou para responder nesta etapa. Toque em sincronizar para continuar de onde parou.')),90000))]);
   if(error){let note;try{note=(await error.context?.json())?.error;}catch{}throw Error(note||'Não foi possível acessar a agenda. Confira a conexão ou entre novamente.');}
   if(session?.user.id!==owner||!engine.owned(owner))throw Error('A conta mudou. Os registros anteriores foram preservados.');
   if(result?.error)throw Error(result.error);return result;
