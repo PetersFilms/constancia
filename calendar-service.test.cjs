@@ -117,19 +117,25 @@ test('status prefix mirrored by the organizer onto an attendee copy is not a con
  const g=fake();g.events.set('own',{...raw('own'),organizer:{email:'me@example.com',self:true}});await run(g);
  g.events.set('own',{...raw('own'),organizer:{email:'me@example.com',self:true},summary:'✓ Consulta',etag:'"mine"'});await run(g);assert.equal(g.state.todo.items[0].event.title,'✓ Consulta');
 });
-test('a saved conflict that differs only by a status prefix heals; a real title edit stays for manual review',async()=>{
- const f=fake(),guest=e=>({...e,organizer:{email:'org@example.com'}});f.events.set('inv',guest(raw('inv')));f.events.set('real',guest(raw('real')));await run(f);
+test('a saved conflict that differs only by a status prefix or only by local state heals; a real local title edit stays for manual review',async()=>{
+ const f=fake(),guest=e=>({...e,organizer:{email:'org@example.com'}});f.events.set('inv',guest(raw('inv')));f.events.set('real',guest(raw('real')));f.events.set('st',raw('st'));await run(f);
  const mirror=f.state.todo.items.find(i=>i.google.eventId==='inv'),real=f.state.todo.items.find(i=>i.google.eventId==='real');
- T.setStatus(f.state.todo,mirror.id,'in_progress',null,at);T.setStatus(f.state.todo,real.id,'completed',null,at);
+ const state=f.state.todo.items.find(i=>i.google.eventId==='st');
+ T.setStatus(f.state.todo,mirror.id,'in_progress',null,at);T.edit(f.state.todo,real.id,{...T.copy(real.event),title:'Meu título'},false,at);T.setStatus(f.state.todo,state.id,'completed',null,at);
  const remote=title=>({title,description:'',allDay:false,start:raw('x').start.dateTime,end:raw('x').end.dateTime,timeZone:cal.timeZone});
  const m=f.state.todo.items.find(i=>i.id===mirror.id),r=f.state.todo.items.find(i=>i.id===real.id);
  m.conflict={local:T.copy(m.pending.event),remote:remote('⏳ Consulta'),reason:'edited'};m.sync.state='conflict';m.event.title='⏳ Consulta';
  r.conflict={local:T.copy(r.pending.event),remote:remote('Outro título'),reason:'edited'};r.sync.state='conflict';
+ const st=f.state.todo.items.find(i=>i.id===state.id);st.conflict={local:T.copy(st.pending.event),remote:remote('Renomeado no Google'),reason:'edited'};st.sync.state='conflict';st.event.title='Renomeado no Google';f.events.set('st',{...f.events.get('st'),summary:'Renomeado no Google',etag:'"st2"'});st.google.etag='"st2"';
+ // O Google não reenvia um evento que não mudou: o conflito salvo precisa ser liberado pelo servidor, não pela importação.
+ const list=f.google.events;f.google.events=async(id,q)=>{const r=await list(id,q);r.items=r.items.filter(e=>e.id!=='st');return r;};
  f.events.set('inv',guest({...raw('inv'),summary:'⏳ Consulta',etag:'"mirror"'}));
  await run(f);
  const a=f.state.todo.items.find(i=>i.id===mirror.id),b=f.state.todo.items.find(i=>i.id===real.id);
  assert(!a.conflict);assert(!a.pending);assert.equal(a.event.title,'Consulta');assert.equal(f.events.get('inv').extendedProperties.private.constanciaInProgress,'true');
  assert(b.conflict);assert(b.pending);
+ const c=f.state.todo.items.find(i=>i.id===state.id);assert(!c.conflict);assert.equal(c.event.title,'Renomeado no Google');assert.equal(c.execution.status,'completed');assert.equal(f.events.get('st').summary,'✓ Renomeado no Google');assert.equal(f.events.get('st').extendedProperties.private.constanciaCompleted,'true');
+ assert(f.state.todo.history.some(h=>h.type==='conflict_resolved'&&h.itemId===state.id));
 });
 test('a stuck head operation does not starve newer queued operations under a small page budget',async()=>{
  const f=fake();f.events.set('a',raw('a'));f.events.set('b',{...raw('b'),summary:'Reunião'});await run(f);

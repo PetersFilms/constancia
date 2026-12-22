@@ -64,6 +64,8 @@ export async function synchronize({db,google,user,date,clock=()=>new Date().toIS
    const localAt={};for(const h of todo.history||[])if(!remoteTypes.includes(h.type)&&(localAt[h.itemId]||'')<h.at)localAt[h.itemId]=h.at;
    for(const i of todo.items){
     if(i.pending&&i.conflict?.reason==='edited'&&i.conflict.remote&&T.sameEvent({...i.conflict.remote,title:String(i.conflict.remote.title).replace(T.statusPrefix,'')},i.pending.event)){delete i.conflict;i.event={...i.event,...T.copy(i.pending.event)};i.sync={...i.sync,state:'pending'};delete i.sync.error;}
+    // Conflito salvo em que o local só mudou o estado (sem editar título/horário) equivale a "Manter Google": resolve sozinho e reaplica o estado.
+    if(i.conflict&&T.statusOnly(i.pending))T.resolve(todo,i.id,'google',at);
     if(i.conflict||i.seriesMaster||i.sleepPlanId||i.sync?.externalDeleted)continue;
     const recent=(localAt[i.id]||'')>=staleBefore,status=i.execution?.status;
     if(!recent&&(i.pending||i.sync?.state==='error')){delete i.pending;i.sync={...i.sync,state:'synced'};delete i.sync.error;continue;}
